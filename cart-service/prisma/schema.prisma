@@ -1,0 +1,36 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("CART_SERVICE_DATABASE_URL")
+}
+
+model Cart {
+    id        String   @id @default(uuid())
+    userId    String   @unique @map("user_id")
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    items CartItem[]
+
+    @@map("carts")
+}
+
+model CartItem {
+    id        String   @id @default(uuid())
+    cartId    String   @map("cart_id")
+    productId String   @map("product_id")
+    name      String
+    price     Decimal  @db.Decimal(12, 2)
+    quantity  Int      @default(1)
+    imageUrl  String?  @map("image_url")
+    createdAt DateTime @default(now()) @map("created_at")
+
+    cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+    @@unique([cartId, productId])
+    @@index([cartId])
+    @@map("cart_items")
+}

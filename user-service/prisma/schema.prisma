@@ -1,0 +1,41 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("USER_SERVICE_DATABASE_URL")
+}
+
+model UserProfile {
+    id          String   @id @default(uuid())
+    userId      String   @unique @map("user_id")
+    displayName String?  @map("display_name")
+    phone       String?
+    avatarUrl   String?  @map("avatar_url")
+    bio         String?
+    createdAt   DateTime @default(now()) @map("created_at")
+    updatedAt   DateTime @updatedAt @map("updated_at")
+
+    addresses Address[]
+
+    @@map("user_profiles")
+}
+
+model Address {
+    id         String  @id @default(uuid())
+    userId     String  @map("user_id")
+    label      String  @default("Home")
+    street     String
+    city       String
+    state      String?
+    postalCode String  @map("postal_code")
+    country    String  @default("Indonesia")
+    isDefault  Boolean @default(false) @map("is_default")
+    createdAt  DateTime @default(now()) @map("created_at")
+
+    profile UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+    @@index([userId])
+    @@map("addresses")
+}

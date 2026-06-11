@@ -1,0 +1,34 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("ANALYTICS_SERVICE_DATABASE_URL")
+}
+
+model Event {
+    id        String   @id @default(uuid())
+    userId    String?  @map("user_id")
+    type      String
+    name      String
+    properties Json?
+    createdAt DateTime @default(now()) @map("created_at")
+
+    @@index([type, createdAt])
+    @@index([name])
+    @@index([createdAt])
+    @@map("events")
+}
+
+model DailyReport {
+    id          String   @id @default(uuid())
+    date        DateTime @unique
+    totalSales  Decimal  @default(0) @map("total_sales") @db.Decimal(12, 2)
+    orderCount  Int      @default(0) @map("order_count")
+    newUsers    Int      @default(0) @map("new_users")
+    topProducts Json?    @map("top_products")
+    createdAt   DateTime @default(now()) @map("created_at")
+
+    @@map("daily_reports")
+}

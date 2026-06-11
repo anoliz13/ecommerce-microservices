@@ -1,0 +1,65 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("ORDER_SERVICE_DATABASE_URL")
+}
+
+model Order {
+    id            String   @id @default(uuid())
+    invoiceNumber String   @unique @map("invoice_number")
+    userId        String   @map("user_id")
+    status        String   @default("pending")
+    subtotal      Decimal  @db.Decimal(12, 2)
+    shippingCost  Decimal  @default(0) @map("shipping_cost") @db.Decimal(12, 2)
+    tax           Decimal  @default(0) @db.Decimal(12, 2)
+    total         Decimal  @db.Decimal(12, 2)
+    currency      String   @default("IDR")
+    notes         String?
+    shippingAddress Json?  @map("shipping_address")
+    paidAt        DateTime? @map("paid_at")
+    shippedAt     DateTime? @map("shipped_at")
+    deliveredAt   DateTime? @map("delivered_at")
+    cancelledAt   DateTime? @map("cancelled_at")
+    cancelReason  String?  @map("cancel_reason")
+    createdAt     DateTime @default(now()) @map("created_at")
+    updatedAt     DateTime @updatedAt @map("updated_at")
+
+    items   OrderItem[]
+    history OrderHistory[]
+
+    @@index([userId])
+    @@index([status])
+    @@index([createdAt])
+    @@map("orders")
+}
+
+model OrderItem {
+    id        String  @id @default(uuid())
+    orderId   String  @map("order_id")
+    productId String  @map("product_id")
+    name      String
+    price     Decimal @db.Decimal(12, 2)
+    quantity  Int
+    imageUrl  String? @map("image_url")
+
+    order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+    @@index([orderId])
+    @@map("order_items")
+}
+
+model OrderHistory {
+    id        String   @id @default(uuid())
+    orderId   String   @map("order_id")
+    status    String
+    note      String?
+    createdAt DateTime @default(now()) @map("created_at")
+
+    order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+    @@index([orderId])
+    @@map("order_history")
+}

@@ -1,0 +1,311 @@
+version: '3.8'
+
+x-service-base: &service-base
+    restart: unless-stopped
+    networks:
+        - ecommerce-network
+    logging:
+        driver: "json-file"
+        options:
+            max-size: "10m"
+            max-file: "3"
+
+x-db-base: &db-base
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks:
+        - ecommerce-network
+    healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
+        interval: 10s
+        timeout: 5s
+        retries: 5
+    logging:
+        driver: "json-file"
+        options:
+            max-size: "10m"
+            max-file: "3"
+
+services:
+  postgres-auth:
+    <<: *db-base
+    container_name: ecommerce-postgres-auth
+    environment:
+        POSTGRES_DB: ecommerce_auth
+        POSTGRES_USER: ecomm_user
+        POSTGRES_PASSWORD: ecomm_password
+    volumes:
+        - postgres-auth-data:/var/lib/postgresql/data
+
+  postgres-users:
+    <<: *db-base
+    container_name: ecommerce-postgres-users
+    environment:
+        POSTGRES_DB: ecommerce_users
+        POSTGRES_USER: ecomm_user
+        POSTGRES_PASSWORD: ecomm_password
+    volumes:
+        - postgres-users-data:/var/lib/postgresql/data
+
+  postgres-products:
+    <<: *db-base
+    container_name: ecommerce-postgres-products
+    environment:
+        POSTGRES_DB: ecommerce_products
+        POSTGRES_USER: ecomm_user
+        POSTGRES_PASSWORD: ecomm_password
+    volumes:
+        - postgres-products-data:/var/lib/postgresql/data
+
+  postgres-orders:
+    <<: *db-base
+    container_name: ecommerce-postgres-orders
+    environment:
+        POSTGRES_DB: ecommerce_orders
+        POSTGRES_USER: ecomm_user
+        POSTGRES_PASSWORD: ecomm_password
+    volumes:
+        - postgres-orders-data:/var/lib/postgresql/data
+
+  postgres-cart:
+    <<: *db-base
+    container_name: ecommerce-postgres-cart
+    environment:
+        POSTGRES_DB: ecommerce_cart
+        POSTGRES_USER: ecomm_user
+        POSTGRES_PASSWORD: ecomm_password
+    volumes:
+        - postgres-cart-data:/var/lib/postgresql/data
+
+  postgres-notifications:
+    <<: *db-base
+    container_name: ecommerce-postgres-notifications
+    environment:
+        POSTGRES_DB: ecommerce_notifications
+        POSTGRES_USER: ecomm_user
+        POSTGRES_PASSWORD: ecomm_password
+    volumes:
+        - postgres-notifications-data:/var/lib/postgresql/data
+
+  postgres-analytics:
+    <<: *db-base
+    image: postgres:16-alpine
+    container_name: ecommerce-postgres-analytics
+    environment:
+        POSTGRES_DB: ecommerce_analytics
+        POSTGRES_USER: ecomm_user
+        POSTGRES_PASSWORD: ecomm_password
+    volumes:
+        - postgres-analytics-data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: ecommerce-redis
+    restart: unless-stopped
+    ports:
+        - "6379:6379"
+    volumes:
+        - redis-data:/data
+    networks:
+        - ecommerce-network
+    healthcheck:
+        test: ["CMD", "redis-cli", "ping"]
+        interval: 10s
+        timeout: 5s
+        retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: ecommerce-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    ports:
+        - "9000:9000"
+        - "9001:9001"
+    volumes:
+        - minio-data:/data
+    networks:
+        - ecommerce-network
+    environment:
+        MINIO_ROOT_USER: minioadmin
+        MINIO_ROOT_PASSWORD: minioadmin123
+    healthcheck:
+        test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+        interval: 10s
+        timeout: 5s
+        retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ecommerce-mailpit
+    restart: unless-stopped
+    ports:
+        - "1025:1025"
+        - "8025:8025"
+    networks:
+        - ecommerce-network
+
+  api-gateway:
+    <<: *service-base
+    build:
+        context: ./api-gateway
+        dockerfile: Dockerfile
+    container_name: ecommerce-api-gateway
+    ports:
+        - "3000:3000"
+    env_file: .env
+    depends_on:
+        redis:
+            condition: service_healthy
+    deploy:
+        resources:
+            limits:
+                cpus: '0.5'
+                memory: 256M
+
+  auth-service:
+    <<: *service-base
+    build:
+        context: ./auth-service
+        dockerfile: Dockerfile
+    container_name: ecommerce-auth-service
+    env_file: .env
+    depends_on:
+        postgres-auth:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+    deploy:
+        resources:
+            limits:
+                cpus: '0.5'
+                memory: 256M
+
+  user-service:
+    <<: *service-base
+    build:
+        context: ./user-service
+        dockerfile: Dockerfile
+    container_name: ecommerce-user-service
+    env_file: .env
+    depends_on:
+        postgres-users:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+        minio:
+            condition: service_healthy
+    deploy:
+        resources:
+            limits:
+                cpus: '0.5'
+                memory: 256M
+
+  product-service:
+    <<: *service-base
+    build:
+        context: ./product-service
+        dockerfile: Dockerfile
+    container_name: ecommerce-product-service
+    env_file: .env
+    depends_on:
+        postgres-products:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+        minio:
+            condition: service_healthy
+    deploy:
+        resources:
+            limits:
+                cpus: '0.5'
+                memory: 256M
+
+  order-service:
+    <<: *service-base
+    build:
+        context: ./order-service
+        dockerfile: Dockerfile
+    container_name: ecommerce-order-service
+    env_file: .env
+    depends_on:
+        postgres-orders:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+    deploy:
+        resources:
+            limits:
+                cpus: '0.5'
+                memory: 256M
+
+  cart-service:
+    <<: *service-base
+    build:
+        context: ./cart-service
+        dockerfile: Dockerfile
+    container_name: ecommerce-cart-service
+    env_file: .env
+    depends_on:
+        postgres-cart:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+    deploy:
+        resources:
+            limits:
+                cpus: '0.5'
+                memory: 256M
+
+  notification-service:
+    <<: *service-base
+    build:
+        context: ./notification-service
+        dockerfile: Dockerfile
+    container_name: ecommerce-notification-service
+    env_file: .env
+    depends_on:
+        postgres-notifications:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+        mailpit:
+            condition: service_started
+    deploy:
+        resources:
+            limits:
+                cpus: '0.5'
+                memory: 256M
+
+  analytics-service:
+    <<: *service-base
+    build:
+        context: ./analytics-service
+        dockerfile: Dockerfile
+    container_name: ecommerce-analytics-service
+    env_file: .env
+    depends_on:
+        postgres-analytics:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+    deploy:
+        resources:
+            limits:
+                cpus: '0.5'
+                memory: 256M
+
+volumes:
+    postgres-auth-data:
+    postgres-users-data:
+    postgres-products-data:
+    postgres-orders-data:
+    postgres-cart-data:
+    postgres-notifications-data:
+    postgres-analytics-data:
+    redis-data:
+    minio-data:
+
+networks:
+    ecommerce-network:
+        driver: bridge

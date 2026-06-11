@@ -1,0 +1,31 @@
+{
+    "name": "@ecommerce/analytics-service",
+    "version": "1.0.0",
+    "private": true,
+    "scripts": {
+        "dev": "tsx watch src/index.ts",
+        "build": "tsc",
+        "start": "node dist/index.js",
+        "test": "jest --passWithNoTests",
+        "db:generate": "prisma generate",
+        "db:push": "prisma db push"
+    },
+    "dependencies": {
+        "@ecommerce/shared-types": "file:../packages/shared-types",
+        "@ecommerce/shared-utils": "file:../packages/shared-utils",
+        "@prisma/client": "^5.14.0",
+        "bullmq": "^5.7.0",
+        "cors": "^2.8.5",
+        "express": "^4.19.2",
+        "ioredis": "^5.4.1",
+        "jsonwebtoken": "^9.0.2",
+        "pino": "^8.19.0"
+    },
+    "devDependencies": {
+        "@types/cors": "^2.8.17",
+        "@types/express": "^4.17.21",
+        "prisma": "^5.14.0",
+        "tsx": "^4.11.0",
+        "typescript": "^5.4.5"
+    }
+}
